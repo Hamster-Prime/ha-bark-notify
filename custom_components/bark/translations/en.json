@@ -60,12 +60,83 @@
       }
     }
   },
+  "services": {
+    "send": {
+      "name": "Send Bark push",
+      "description": "Send a push notification via Bark, supporting all Bark parameters.",
+      "fields": {
+        "message": {
+          "name": "Message",
+          "description": "Body of the push notification."
+        },
+        "title": {
+          "name": "Title"
+        },
+        "subtitle": {
+          "name": "Subtitle"
+        },
+        "markdown": {
+          "name": "Markdown body",
+          "description": "If set, the message field is ignored."
+        },
+        "level": {
+          "name": "Interruption level"
+        },
+        "volume": {
+          "name": "Volume",
+          "description": "Only used when the interruption level is critical (0-10)."
+        },
+        "badge": {
+          "name": "App badge"
+        },
+        "call": {
+          "name": "Critical alert repeated ringing"
+        },
+        "auto_copy": {
+          "name": "Auto copy"
+        },
+        "copy": {
+          "name": "Copy content"
+        },
+        "sound": {
+          "name": "Sound"
+        },
+        "icon": {
+          "name": "Icon URL"
+        },
+        "image": {
+          "name": "Image URL"
+        },
+        "group": {
+          "name": "Group"
+        },
+        "is_archive": {
+          "name": "Save to history"
+        },
+        "ttl": {
+          "name": "Time to live (seconds)"
+        },
+        "url": {
+          "name": "URL to open"
+        },
+        "action": {
+          "name": "Action"
+        },
+        "id": {
+          "name": "Notification ID"
+        },
+        "delete": {
+          "name": "Delete notification"
+        }
+      }
+    }
+  },
   "exceptions": {
     "push_failed": {
       "message": "Bark push failed: {error}"
     },
     "no_target": {
-      "message": "bark.send requires a target Bark device (target_entity / entity_id / device_id)."
+      "message": "Calling bark.send requires a target Bark device (entity_id / device_id / area_id)."
     }
   }
 }

@@ -17,13 +17,13 @@ def _device_ident(device_key: str) -> str:
     return hashlib.sha256(device_key.encode("utf-8")).hexdigest()[:16]
 
 
-def build_device_info(entry: ConfigEntry) -> DeviceInfo:
+def build_device_info(entry: ConfigEntry, version: str) -> DeviceInfo:
     return DeviceInfo(
         identifiers={(DOMAIN, _device_ident(entry.data[CONF_DEVICE_KEY]))},
         name=entry.data.get(CONF_NAME, "Bark"),
         manufacturer="Bark",
         model="Bark Device",
-        sw_version="1.0.0",
+        sw_version=version,
     )
 
 
@@ -32,9 +32,9 @@ class BarkEntity(Entity):
 
     _attr_has_entity_name = True
 
-    def __init__(self, entry: ConfigEntry) -> None:
+    def __init__(self, entry: ConfigEntry, version: str) -> None:
         self._entry = entry
-        self._attr_device_info = build_device_info(entry)
+        self._attr_device_info = build_device_info(entry, version)
 
 
 def redact_key(key: str | None) -> str:
