@@ -60,12 +60,83 @@
       }
     }
   },
+  "services": {
+    "send": {
+      "name": "发送 Bark 推送",
+      "description": "通过 Bark 发送推送通知，支持 Bark 全部参数。",
+      "fields": {
+        "message": {
+          "name": "消息内容",
+          "description": "推送正文。"
+        },
+        "title": {
+          "name": "标题"
+        },
+        "subtitle": {
+          "name": "副标题"
+        },
+        "markdown": {
+          "name": "Markdown 正文",
+          "description": "设置后会忽略「消息内容」字段。"
+        },
+        "level": {
+          "name": "中断级别"
+        },
+        "volume": {
+          "name": "音量",
+          "description": "仅在「中断级别」为 critical 时生效（0-10）。"
+        },
+        "badge": {
+          "name": "App 角标"
+        },
+        "call": {
+          "name": "重复响铃"
+        },
+        "auto_copy": {
+          "name": "自动复制"
+        },
+        "copy": {
+          "name": "复制内容"
+        },
+        "sound": {
+          "name": "铃声"
+        },
+        "icon": {
+          "name": "图标 URL"
+        },
+        "image": {
+          "name": "图片 URL"
+        },
+        "group": {
+          "name": "分组"
+        },
+        "is_archive": {
+          "name": "保存到历史"
+        },
+        "ttl": {
+          "name": "有效期（秒）"
+        },
+        "url": {
+          "name": "点击跳转 URL"
+        },
+        "action": {
+          "name": "操作"
+        },
+        "id": {
+          "name": "通知 ID"
+        },
+        "delete": {
+          "name": "删除通知"
+        }
+      }
+    }
+  },
   "exceptions": {
     "push_failed": {
       "message": "Bark 推送失败：{error}"
     },
     "no_target": {
-      "message": "调用 bark.send 需要指定目标 Bark 设备（target_entity / entity_id / device_id）。"
+      "message": "调用 bark.send 需要指定目标 Bark 设备（entity_id / device_id / area_id）。"
     }
   }
 }

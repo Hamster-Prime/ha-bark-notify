@@ -27,6 +27,7 @@ STATUS_UNKNOWN = "unknown"
 
 DATA_CLIENTS = "clients"
 DATA_RUNTIME = "runtime"
+DATA_VERSION = "version"
 RUNTIME_STATUS = "status"
 RUNTIME_TIME = "time"
 PLATFORMS = ["button", "sensor"]

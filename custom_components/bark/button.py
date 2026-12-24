@@ -9,6 +9,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .bark_api import BarkPayload
+from .const import DATA_VERSION, DOMAIN
 from .entity import BarkEntity
 from .service import do_push
 
@@ -17,14 +18,15 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
     """Set up the Bark button platform."""
-    async_add_entities([BarkTestPushButton(entry)])
+    version = hass.data[DOMAIN][DATA_VERSION]
+    async_add_entities([BarkTestPushButton(entry, version)])
 
 
 class BarkTestPushButton(BarkEntity, ButtonEntity):
     """Button to send a test push."""
 
-    def __init__(self, entry: ConfigEntry) -> None:
-        super().__init__(entry)
+    def __init__(self, entry: ConfigEntry, version: str) -> None:
+        super().__init__(entry, version)
         self._attr_unique_id = f"{entry.entry_id}_test_push"
         self._attr_translation_key = "test_push"
         self._attr_icon = "mdi:bell"

@@ -8,7 +8,13 @@ from typing import Any
 
 import voluptuous as vol
 
-from homeassistant.const import ATTR_DEVICE_ID, ATTR_ENTITY_ID
+from homeassistant.const import (
+    ATTR_AREA_ID,
+    ATTR_DEVICE_ID,
+    ATTR_ENTITY_ID,
+    ENTITY_MATCH_ALL,
+    ENTITY_MATCH_NONE,
+)
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
@@ -56,7 +62,6 @@ SERVICE_SCHEMA = vol.Schema(
         vol.Optional("action"): vol.In(["alert"]),
         vol.Optional("id"): cv.string,
         vol.Optional("delete"): cv.boolean,
-        vol.Optional("target_entity"): cv.string,
         **cv.ENTITY_SERVICE_FIELDS,
     },
     extra=vol.ALLOW_EXTRA,
@@ -93,30 +98,75 @@ def build_payload(data: dict[str, Any]) -> BarkPayload:
 def _resolve_entry_ids(hass: HomeAssistant, data: dict[str, Any]) -> list[str]:
     """Resolve service target to config entry ids."""
     entry_ids: list[str] = []
-
-    target = data.get("target_entity")
-    if target and target in hass.data[DOMAIN][DATA_CLIENTS]:
-        entry_ids.append(target)
+    clients = hass.data[DOMAIN][DATA_CLIENTS]
 
     registry = er.async_get(hass)
-    entity_ids: list[str] = list(data.get(ATTR_ENTITY_ID) or [])
+
+    # The targeting fields accept the "none"/"all" sentinels as bare
+    # strings (see cv.ENTITY_SERVICE_FIELDS); normalize before iterating.
+    entity_ids = [
+        eid
+        for eid in cv.ensure_list(data.get(ATTR_ENTITY_ID))
+        if eid != ENTITY_MATCH_NONE
+    ]
+    if ENTITY_MATCH_ALL in entity_ids:
+        return list(clients)
+    device_ids = [
+        did
+        for did in cv.ensure_list(data.get(ATTR_DEVICE_ID))
+        if did != ENTITY_MATCH_NONE
+    ]
+    area_ids = [
+        aid
+        for aid in cv.ensure_list(data.get(ATTR_AREA_ID))
+        if aid != ENTITY_MATCH_NONE
+    ]
+
     for eid in entity_ids:
         ent = registry.async_get(eid)
-        if ent and ent.config_entry_id in hass.data[DOMAIN][DATA_CLIENTS]:
+        if ent and ent.config_entry_id in clients:
             entry_ids.append(ent.config_entry_id)
 
-    device_ids = data.get(ATTR_DEVICE_ID) or []
-    if device_ids:
+    if device_ids or area_ids:
         from homeassistant.helpers import device_registry as dr
 
         dreg = dr.async_get(hass)
         for did in device_ids:
-            dev = dreg.devices.get(did)
+            dev = dreg.async_get(did)
             if not dev:
                 continue
-            for ceid in dev.config_entries:
-                if ceid in hass.data[DOMAIN][DATA_CLIENTS]:
+            if hasattr(dev, "config_entry_id"):
+                # HA >= 2026.7: a device belongs to a single config entry.
+                ceids: list[str | None] = [dev.config_entry_id]
+            else:
+                # Older HA: a device could span multiple config entries.
+                ceids = list(dev.config_entries)
+            for ceid in ceids:
+                if ceid and ceid in clients:
                     entry_ids.append(ceid)
+        for aid in area_ids:
+            # Mirrors helpers/target.py semantics: entities assigned to the
+            # area directly, plus entities of devices assigned to the area
+            # that have no area of their own. Diagnostic, hidden and disabled
+            # entities never select a target.
+            for ent in er.async_entries_for_area(registry, aid):
+                if (
+                    ent.config_entry_id in clients
+                    and ent.entity_category is None
+                    and ent.hidden_by is None
+                    and ent.disabled_by is None
+                ):
+                    entry_ids.append(ent.config_entry_id)
+            for dev in dr.async_entries_for_area(dreg, aid):
+                # async_entries_for_device already excludes disabled entities.
+                for ent in er.async_entries_for_device(registry, dev.id):
+                    if (
+                        ent.config_entry_id in clients
+                        and ent.area_id is None
+                        and ent.entity_category is None
+                        and ent.hidden_by is None
+                    ):
+                        entry_ids.append(ent.config_entry_id)
 
     seen: set[str] = set()
     unique: list[str] = []
@@ -147,7 +197,11 @@ async def do_push(hass: HomeAssistant, entry_id: str, payload: BarkPayload) -> N
             redact_key(client._device_key),
             err,
         )
-        raise HomeAssistantError(f"Bark 推送失败: {err}") from err
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="push_failed",
+            translation_placeholders={"error": str(err)},
+        ) from err
     runtime[RUNTIME_STATUS] = STATUS_SUCCESS
     runtime[RUNTIME_TIME] = now
     hass.bus.async_fire(
@@ -166,7 +220,8 @@ async def async_setup_services(hass: HomeAssistant) -> None:
         entry_ids = _resolve_entry_ids(hass, data)
         if not entry_ids:
             raise HomeAssistantError(
-                "bark.send 需要指定目标 Bark 设备（target_entity / entity_id / device_id）"
+                translation_domain=DOMAIN,
+                translation_key="no_target",
             )
         payload = build_payload(data)
         for entry_id in entry_ids:

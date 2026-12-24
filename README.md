@@ -8,7 +8,7 @@
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](#许可证)
-[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2024.4%2B-41BDF5.svg)](https://www.home-assistant.io/)
+[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2024.11%2B-41BDF5.svg)](https://www.home-assistant.io/)
 [![Bark](https://img.shields.io/badge/Bark-Official%20App-000000.svg)](https://bark.day.app)
 
 </div>
@@ -24,7 +24,7 @@
 - 🧪 **配置时自动测试推送** — 填完表单即发一条验证推送，错误立即暴露，不让坏配置进 HA
 - 🔔 **`button.test_push` 一键测试** — 设备页直接点按按钮即可触发测试推送，日常排障最方便
 - 📊 **诊断传感器** — `last_push_status`（success / failed / unknown）+ `last_push_time`，自动化判活有依据
-- 🛡 **隐私安全** — 设备 Key 在 HA 设备注册表里以 SHA-256 哈希存储；日志里 Key 自动脱敏（仅显示前 4 + 后 4 位）；每次加密推送生成随机 IV
+- 🛡 **隐私安全** — 设备注册表里的设备标识符由 Key 的 SHA-256 哈希生成（不暴露 Key 本身，Key 明文仅存于 HA 配置存储）；日志里 Key 自动脱敏（仅显示前 4 + 后 4 位）；每次加密推送生成随机 IV
 
 ---
 
@@ -76,13 +76,14 @@
 
 ### 在自动化 / 脚本里调用 `bark.send`
 
-最简调用：
+最简调用（目标通过 `target` 指定，支持实体 / 设备 / 区域三种选择方式；实体 ID 由设备名自动生成，如设备名 "iPhone" → `button.iphone_test_push`）：
 
 ```yaml
 action: bark.send
+target:
+  entity_id: button.iphone_test_push
 data:
   message: "洗衣机洗完了"
-  target_entity: <你的 Bark 设备实体或 config entry id>
 ```
 
 完整字段示例（覆盖 Bark 全部能力）：
@@ -110,7 +111,8 @@ data:
   ttl: 86400                       # 历史记录有效期（秒），到期自动删除
   id: "washer-001"                 # 用相同 id 再次推送会更新通知，不新增
   # delete: true                   # 配合 id 使用，删除指定通知
-  target_entity: <Bark 设备实体>
+target:
+  entity_id: button.iphone_test_push
 ```
 
 ### 触发测试推送（两种方式）
@@ -122,19 +124,19 @@ data:
 ```yaml
 action: button.press
 target:
-  entity_id: button.bark_<设备名>_test_push
+  entity_id: button.<设备名>_test_push
 ```
 
 ### 监听推送结果（用于告警链路）
 
 ```yaml
-# 当推送失败时切换某个 boolean 开关
-trigger:
-  - platform: state
-    entity_id: sensor.bark_<设备名>_last_push_status
+# 当推送失败时通过其他渠道告警
+triggers:
+  - trigger: state
+    entity_id: sensor.<设备名>_last_push_status
     to: "failed"
-action:
-  - service: notify.admin
+actions:
+  - action: notify.admin
     data:
       message: "Bark 推送失败，请检查"
 ```
@@ -154,8 +156,8 @@ action:
 │   │ • 表单 + 验证    │   │ • voluptuous     │   │ • sensor×2 │  │
 │   │ • 测试推送       │   │   schema (20字段)│   │            │  │
 │   └────────┬─────────┘   │ • 目标解析       │   └─────▲──────┘  │
-│            │             │   (entry/entity/ │         │         │
-│            │             │    device)       │         │ 事件    │
+│            │             │  (entity/device/ │         │         │
+│            │             │    area)         │         │ 事件    │
 │            │             └────────┬─────────┘         │ 订阅    │
 │            │                      │                   │         │
 │            ▼                      ▼                   │         │

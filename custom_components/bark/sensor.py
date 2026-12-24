@@ -14,7 +14,14 @@ from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.util import dt as dt_util
 
-from .const import DATA_RUNTIME, DOMAIN, EVENT_PUSH_UPDATE, RUNTIME_STATUS, RUNTIME_TIME
+from .const import (
+    DATA_RUNTIME,
+    DATA_VERSION,
+    DOMAIN,
+    EVENT_PUSH_UPDATE,
+    RUNTIME_STATUS,
+    RUNTIME_TIME,
+)
 from .entity import BarkEntity
 
 
@@ -22,8 +29,9 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
     """Set up the Bark sensor platform."""
+    version = hass.data[DOMAIN][DATA_VERSION]
     async_add_entities(
-        [BarkLastPushStatusSensor(entry), BarkLastPushTimeSensor(entry)]
+        [BarkLastPushStatusSensor(entry, version), BarkLastPushTimeSensor(entry, version)]
     )
 
 
@@ -32,8 +40,8 @@ class _BarkSensorBase(BarkEntity, SensorEntity):
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
-    def __init__(self, entry: ConfigEntry, suffix: str) -> None:
-        super().__init__(entry)
+    def __init__(self, entry: ConfigEntry, suffix: str, version: str) -> None:
+        super().__init__(entry, version)
         self._attr_unique_id = f"{entry.entry_id}_{suffix}"
 
     @property
@@ -59,8 +67,8 @@ class BarkLastPushStatusSensor(_BarkSensorBase):
 
     _attr_icon = "mdi:check-circle-outline"
 
-    def __init__(self, entry: ConfigEntry) -> None:
-        super().__init__(entry, "last_push_status")
+    def __init__(self, entry: ConfigEntry, version: str) -> None:
+        super().__init__(entry, "last_push_status", version)
         self._attr_translation_key = "last_push_status"
 
     @property
@@ -73,8 +81,8 @@ class BarkLastPushTimeSensor(_BarkSensorBase):
 
     _attr_device_class = SensorDeviceClass.TIMESTAMP
 
-    def __init__(self, entry: ConfigEntry) -> None:
-        super().__init__(entry, "last_push_time")
+    def __init__(self, entry: ConfigEntry, version: str) -> None:
+        super().__init__(entry, "last_push_time", version)
         self._attr_translation_key = "last_push_time"
         self._attr_icon = "mdi:clock-outline"
 

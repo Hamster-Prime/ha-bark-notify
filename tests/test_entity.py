@@ -101,11 +101,14 @@ async def test_sensor_status_updates_to_success_after_send(
         SENSOR_DOMAIN, DOMAIN, f"{entry.entry_id}_last_push_time"
     )
     client = hass.data[DOMAIN][DATA_CLIENTS][entry.entry_id]
+    button_id = registry.async_get_entity_id(
+        BUTTON_DOMAIN, DOMAIN, f"{entry.entry_id}_test_push"
+    )
     with patch.object(client, "push", new=AsyncMock()):
         await hass.services.async_call(
             DOMAIN,
             "send",
-            {"message": "x", "target_entity": entry.entry_id},
+            {"message": "x", "entity_id": button_id},
             blocking=True,
         )
         await hass.async_block_till_done()
@@ -126,12 +129,15 @@ async def test_sensor_status_updates_to_failed_on_error(
         SENSOR_DOMAIN, DOMAIN, f"{entry.entry_id}_last_push_status"
     )
     client = hass.data[DOMAIN][DATA_CLIENTS][entry.entry_id]
+    button_id = registry.async_get_entity_id(
+        BUTTON_DOMAIN, DOMAIN, f"{entry.entry_id}_test_push"
+    )
     with patch.object(client, "push", new=AsyncMock(side_effect=BarkAuthError("bad"))):
         with pytest.raises(HomeAssistantError):
             await hass.services.async_call(
                 DOMAIN,
                 "send",
-                {"message": "x", "target_entity": entry.entry_id},
+                {"message": "x", "entity_id": button_id},
                 blocking=True,
             )
         await hass.async_block_till_done()
@@ -153,3 +159,12 @@ async def test_device_registry_uses_hashed_identifier(
     # identifier must NOT be the raw device key
     assert ident[1] != "TESTKEY"
     assert len(ident[1]) == 16
+    # sw_version must track the integration version in manifest.json
+    import json
+    from pathlib import Path
+
+    manifest = json.loads(
+        (Path(__file__).parent.parent / "custom_components" / "bark" / "manifest.json")
+        .read_text(encoding="utf-8")
+    )
+    assert devices[0].sw_version == manifest["version"]
